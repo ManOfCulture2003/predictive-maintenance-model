@@ -49,3 +49,5 @@ Model and baseline results include `brier_loss`: the mean squared difference bet
 ## License
 
 The previous README described this project as MIT licensed, but no LICENSE file was present. Licensing requires an explicit owner decision; this change does not assert that a license has been granted.
+
+Saved JSON reports include the same model, majority baseline, class-prior baseline, and holdout counts as console output. The CLI test runs a real synthetic experiment, checks saved metrics against console output and independently checks the prior baseline loss. It also checks that a locked destination keeps the previous report and removes the temporary file. This tests report integrity, not performance on real equipment.
