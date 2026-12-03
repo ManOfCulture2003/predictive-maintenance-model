@@ -67,7 +67,7 @@ def run_experiment(n_samples: int = 1000, seed: int = 42) -> dict:
         "train_positive_count": int(y_train.sum()),
         "test_rows": len(y_test),
         "test_positive_count": int(y_test.sum()),
-        "feature_names": FEATURE_NAMES,
+        "feature_names": FEATURE_NAMES.copy(),
         "model": evaluate(y_test, model.predict(X_test), model.predict_proba(X_test)[:, 1]),
         "majority_baseline": evaluate(
             y_test, baseline.predict(X_test), baseline.predict_proba(X_test)[:, 1]
