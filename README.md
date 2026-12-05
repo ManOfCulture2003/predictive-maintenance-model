@@ -53,3 +53,5 @@ The previous README described this project as MIT licensed, but no LICENSE file 
 Saved JSON reports include the same model, majority baseline, class-prior baseline, and holdout counts as console output. The CLI test runs a real synthetic experiment, checks saved metrics against console output and independently checks the prior baseline loss. It also checks that a locked destination keeps the previous report and removes the temporary file. This tests report integrity, not performance on real equipment.
 
 Each experiment returns its own feature-name list. Editing that list in a report no longer changes shared configuration or later experiments. The regression checks two reports and a repeated experiment with the same seed.
+
+Each evaluation records the running Python, NumPy, SciPy, and scikit-learn versions in software_versions alongside the seed and metrics. This helps compare results produced in different environments. It records actual installed versions without hostnames or local paths; it is not a full environment lock or a guarantee of identical results across hardware.

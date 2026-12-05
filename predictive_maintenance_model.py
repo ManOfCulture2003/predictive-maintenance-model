@@ -5,6 +5,8 @@ import argparse
 import json
 import os
 import tempfile
+import platform
+from importlib.metadata import version
 from pathlib import Path
 
 from sklearn.datasets import make_classification
@@ -62,6 +64,8 @@ def run_experiment(n_samples: int = 1000, seed: int = 42) -> dict:
     return {
         "dataset": "scikit-learn make_classification (synthetic, not sensor data)",
         "seed": seed,
+        "software_versions": {"python": platform.python_version(),
+                              **{name: version(name) for name in ("numpy", "scipy", "scikit-learn")}},
         "samples": n_samples,
         "train_rows": len(y_train),
         "train_positive_count": int(y_train.sum()),
