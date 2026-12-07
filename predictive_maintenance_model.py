@@ -30,13 +30,13 @@ def make_demo_data(n_samples: int = 1000, seed: int = 42):
     )
 
 
-def evaluate(y_true, predicted, scores):
+def evaluate(y_true, predicted, scores, *, include_predictions=False):
     if set(y_true) != {0, 1}:
         raise ValueError("Evaluation requires both target classes 0 and 1")
     precision, recall, f1, _ = precision_recall_fscore_support(
         y_true, predicted, average="binary", zero_division=0
     )
-    return {
+    result = {
         "accuracy": round(float(accuracy_score(y_true, predicted)), 4),
         "balanced_accuracy": round(float(balanced_accuracy_score(y_true, predicted)), 4),
         "precision": round(float(precision), 4),
@@ -47,9 +47,13 @@ def evaluate(y_true, predicted, scores):
         "brier_loss": round(float(brier_score_loss(y_true, scores)), 4),
         "confusion_matrix": confusion_matrix(y_true, predicted, labels=[0, 1]).tolist(),
     }
+    if include_predictions:
+        result["predictions"] = [{"actual": int(actual), "predicted": int(label), "probability": float(score)}
+                                 for actual, label, score in zip(y_true, predicted, scores)]
+    return result
 
 
-def run_experiment(n_samples: int = 1000, seed: int = 42) -> dict:
+def run_experiment(n_samples: int = 1000, seed: int = 42, *, include_predictions: bool = False) -> dict:
     X, y = make_demo_data(n_samples=n_samples, seed=seed)
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.30, random_state=seed, stratify=y
@@ -72,12 +76,12 @@ def run_experiment(n_samples: int = 1000, seed: int = 42) -> dict:
         "test_rows": len(y_test),
         "test_positive_count": int(y_test.sum()),
         "feature_names": FEATURE_NAMES.copy(),
-        "model": evaluate(y_test, model.predict(X_test), model.predict_proba(X_test)[:, 1]),
+        "model": evaluate(y_test, model.predict(X_test), model.predict_proba(X_test)[:, 1], include_predictions=include_predictions),
         "majority_baseline": evaluate(
-            y_test, baseline.predict(X_test), baseline.predict_proba(X_test)[:, 1]
+            y_test, baseline.predict(X_test), baseline.predict_proba(X_test)[:, 1], include_predictions=include_predictions
         ),
         "class_prior_baseline": evaluate(
-            y_test, prior_baseline.predict(X_test), prior_baseline.predict_proba(X_test)[:, 1]
+            y_test, prior_baseline.predict(X_test), prior_baseline.predict_proba(X_test)[:, 1], include_predictions=include_predictions
         ),
         "limitations": [
             "Artificial independent rows are not equipment histories.",
@@ -106,10 +110,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--samples", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--include-predictions", action="store_true", help="Include synthetic holdout labels, predictions and probabilities for each predictor")
     parser.add_argument("--output", type=Path, help="Optional local JSON report path")
     args = parser.parse_args(argv)
     try:
-        result = run_experiment(args.samples, args.seed)
+        result = run_experiment(args.samples, args.seed, include_predictions=args.include_predictions)
     except ValueError as exc:
         parser.error(str(exc))
     payload = json.dumps(result, indent=2) + "\n"
