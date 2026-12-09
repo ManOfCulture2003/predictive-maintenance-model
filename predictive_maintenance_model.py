@@ -6,10 +6,12 @@ import json
 import os
 import tempfile
 import platform
+import warnings
 from importlib.metadata import version
 from pathlib import Path
 
 from sklearn.datasets import make_classification
+from sklearn.exceptions import ConvergenceWarning
 from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, average_precision_score, balanced_accuracy_score, brier_score_loss, confusion_matrix, precision_recall_fscore_support, roc_auc_score
@@ -62,12 +64,23 @@ def run_experiment(n_samples: int = 1000, seed: int = 42, *, include_predictions
     model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000, random_state=seed))
     baseline = DummyClassifier(strategy="most_frequent")
     prior_baseline = DummyClassifier(strategy="prior")
-    model.fit(X_train, y_train)
+    with warnings.catch_warnings(record=True) as fit_warnings:
+        warnings.simplefilter('always', ConvergenceWarning)
+        model.fit(X_train, y_train)
+    # Keep warnings visible while also preserving the optimizer status in saved reports.
+    for warning in fit_warnings:
+        warnings.warn(warning.message, warning.category, stacklevel=2)
+    classifier = model.named_steps['logisticregression']
     baseline.fit(X_train, y_train)
     prior_baseline.fit(X_train, y_train)
     return {
         "dataset": "scikit-learn make_classification (synthetic, not sensor data)",
         "seed": seed,
+        "fit_status": {
+            "convergence_warning": any(issubclass(item.category, ConvergenceWarning) for item in fit_warnings),
+            "iterations": [int(value) for value in classifier.n_iter_],
+            "max_iterations": classifier.max_iter,
+        },
         "software_versions": {"python": platform.python_version(),
                               **{name: version(name) for name in ("numpy", "scipy", "scikit-learn")}},
         "samples": n_samples,
