@@ -38,16 +38,19 @@ def evaluate(y_true, predicted, scores, *, include_predictions=False):
     precision, recall, f1, _ = precision_recall_fscore_support(
         y_true, predicted, average="binary", zero_division=0
     )
+    matrix = confusion_matrix(y_true, predicted, labels=[0, 1])
+    true_negatives, false_positives = matrix[0]
     result = {
         "accuracy": round(float(accuracy_score(y_true, predicted)), 4),
         "balanced_accuracy": round(float(balanced_accuracy_score(y_true, predicted)), 4),
         "precision": round(float(precision), 4),
         "recall": round(float(recall), 4),
+        "false_positive_rate": round(float(false_positives / (true_negatives + false_positives)), 4),
         "f1": round(float(f1), 4),
         "average_precision": round(float(average_precision_score(y_true, scores)), 4),
         "roc_auc": round(float(roc_auc_score(y_true, scores)), 4),
         "brier_loss": round(float(brier_score_loss(y_true, scores)), 4),
-        "confusion_matrix": confusion_matrix(y_true, predicted, labels=[0, 1]).tolist(),
+        "confusion_matrix": matrix.tolist(),
     }
     if include_predictions:
         result["predictions"] = [{"actual": int(actual), "predicted": int(label), "probability": float(score)}
