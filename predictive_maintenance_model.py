@@ -7,6 +7,8 @@ import os
 import tempfile
 import platform
 import warnings
+import math
+from numbers import Real
 from importlib.metadata import version
 from pathlib import Path
 
@@ -58,7 +60,10 @@ def evaluate(y_true, predicted, scores, *, include_predictions=False):
     return result
 
 
-def run_experiment(n_samples: int = 1000, seed: int = 42, *, include_predictions: bool = False) -> dict:
+def run_experiment(n_samples: int = 1000, seed: int = 42, *, include_predictions: bool = False, threshold: float = 0.5) -> dict:
+    if isinstance(threshold, bool) or not isinstance(threshold, Real) or not math.isfinite(threshold) or not 0 < threshold < 1:
+        raise ValueError("threshold must be a finite number strictly between 0 and 1")
+    threshold = float(threshold)
     X, y = make_demo_data(n_samples=n_samples, seed=seed)
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.30, random_state=seed, stratify=y
@@ -76,9 +81,11 @@ def run_experiment(n_samples: int = 1000, seed: int = 42, *, include_predictions
     classifier = model.named_steps['logisticregression']
     baseline.fit(X_train, y_train)
     prior_baseline.fit(X_train, y_train)
+    model_scores = model.predict_proba(X_test)[:, 1]
     return {
         "dataset": "scikit-learn make_classification (synthetic, not sensor data)",
         "seed": seed,
+        "model_decision_threshold": threshold,
         "fit_status": {
             "convergence_warning": any(issubclass(item.category, ConvergenceWarning) for item in fit_warnings),
             "iterations": [int(value) for value in classifier.n_iter_],
@@ -92,7 +99,7 @@ def run_experiment(n_samples: int = 1000, seed: int = 42, *, include_predictions
         "test_rows": len(y_test),
         "test_positive_count": int(y_test.sum()),
         "feature_names": FEATURE_NAMES.copy(),
-        "model": evaluate(y_test, model.predict(X_test), model.predict_proba(X_test)[:, 1], include_predictions=include_predictions),
+        "model": evaluate(y_test, (model_scores > threshold).astype(int), model_scores, include_predictions=include_predictions),
         "majority_baseline": evaluate(
             y_test, baseline.predict(X_test), baseline.predict_proba(X_test)[:, 1], include_predictions=include_predictions
         ),
@@ -126,11 +133,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--samples", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--threshold", type=float, default=0.5, help="Model positive-class cutoff, strictly between 0 and 1; baselines keep their standard decisions")
     parser.add_argument("--include-predictions", action="store_true", help="Include synthetic holdout labels, predictions and probabilities for each predictor")
     parser.add_argument("--output", type=Path, help="Optional local JSON report path")
     args = parser.parse_args(argv)
     try:
-        result = run_experiment(args.samples, args.seed, include_predictions=args.include_predictions)
+        result = run_experiment(args.samples, args.seed, include_predictions=args.include_predictions, threshold=args.threshold)
     except ValueError as exc:
         parser.error(str(exc))
     payload = json.dumps(result, indent=2) + "\n"
